@@ -81,6 +81,15 @@ def notify_bar_closing():
     publish("bar/status", timezone.localtime(timezone.now()).strftime("%H:%M") + " bar closing")
 
 
+@jsonrpc_method("get_prices")
+def bar_prices(request):
+    """
+    get the bar's price list: rows of
+    [name, litres, %vol, crew price, alien price, additives]
+    """
+    return get_prices()
+
+
 def bar_preise(request):
     return render(request, 'cbeamd/bar_preise.django', {'prices': get_prices()})
 

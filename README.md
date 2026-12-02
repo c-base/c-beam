@@ -198,6 +198,9 @@ front of c-beam needs a read timeout of at least 90 s for `/assistant/`.
 - Commands:
   - who()
   - login(username)
+  - get_prices() — the bar's price list, rows of
+    `[name, litres, %vol, crew price, alien price, additives]`. the same
+    over rest: `GET /api/v1/prices/`.
 
 ### authenticating as a crew member (android app, own clients)
 

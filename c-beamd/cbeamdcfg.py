@@ -48,6 +48,10 @@ nerdctrl_cout_url = config('NERDCTRL_COUT_URL', default='http://nerdctrl.cbrp3.c
 c_leuse_c_out_url = config('C_LEUSE_C_OUT_URL', default='http://c-leuse.cbrp3.c-base.org:1775/')
 ampelrpc_url = config('AMPELRPC_URL', default='http://10.0.1.24:1337/')
 
+# the bar's price list (json over http, not json-rpc), read by get_prices().
+# blank it to switch the lookup off — the price list is then empty.
+nagus_pricelist_url = config('NAGUS_PRICELIST_URL', default='https://nagus.cbrp3.c-base.org/api/pricelist/')
+
 # the station's ai server (lemonade/llama.cpp behind an ollama-style facade) and
 # the knowledge base behind the web assistant, see AI-ASSISTANT.md and
 # ASSISTANT-TODO.md. the browser never talks to these directly; django does, so

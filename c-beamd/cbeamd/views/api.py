@@ -89,7 +89,8 @@ class PriceViewSet(viewsets.ViewSet):
 
     ## List prices
     Returns the current price list for bar items including drinks and food.
-    Prices are loaded from the CSV file and returned as a structured list.
+    Prices come from nagus, the bar's inventory, and are returned as rows of
+    `[name, litres, %vol, crew price, alien price, additives]`.
     """
     permission_classes = [permissions.IsAuthenticated]
 

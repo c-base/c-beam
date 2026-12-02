@@ -46,10 +46,10 @@ td {
 <br />
 <table class='.table table table-striped table-condensed table-hover' style="font-size: 1.1em;">
     <thead>
-        <tr><th>Getränk</th><th>ltr.</th><th>%Vol</th><th>crew</th><th>alien</th></tr>
+        <tr><th>Getränk</th><th>ltr.</th><th>%Vol</th><th>crew</th><th>alien</th><th>zusatzstoffe</th></tr>
     </thead>
     {% for price in prices %}
-        <tr><td>{{ price.0 }}</td><td>{{ price.1 }}</td><td>{{ price.2 }}</td><td>{{ price.3 }}</td><td>{{ price.4 }}</td></tr>
+        <tr><td>{{ price.0 }}</td><td>{{ price.1 }}</td><td>{{ price.2 }}</td><td>{{ price.3 }}</td><td>{{ price.4 }}</td><td>{{ price.5 }}</td></tr>
     {% empty %}
     {% endfor %}
 </table>

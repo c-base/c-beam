@@ -28,7 +28,7 @@ COPY c-beamd/ /opt/c-beamd/
 # directory has to be created here or django fails to configure logging
 RUN mkdir -p /opt/c-beamd/logs
 
-# manage.py and preise.csv sit here and are reached by relative path
+# manage.py sits here
 WORKDIR /opt/c-beamd
 
 ENV PYTHONUNBUFFERED=1

@@ -4,7 +4,6 @@ Shared state, constants and helper functions used across the view modules.
 Split out of the original views.py; function bodies are unchanged.
 """
 
-import csv
 import logging
 import smtplib
 import ssl
@@ -14,6 +13,7 @@ from email.mime.text import MIMEText
 from random import choice
 
 import cbeamdcfg as cfg
+import requests
 from paho.mqtt import publish as mqtt_publish
 from django.http import HttpResponse
 from django.utils import timezone
@@ -215,10 +215,51 @@ def send_mail(recipient, text):
     return "aye"
 
 
+pricecache = []
+pricecache_time = None
+PRICE_CACHE_SECONDS = 300
+
+
+def _price_value(value, unit):
+    """nagus formats for display ("1,50€", "0,50l", "NaN€" for no price); the rows carry bare numbers."""
+    value = (value or "").strip().removesuffix(unit).strip()
+    return "" if value.lower() == "nan" else value
+
+
 def get_prices():
-    prices = []
-    with open('preise.csv', 'r') as csvfile:
-        pricereader = csv.reader(csvfile, delimiter=';', quotechar='"')
-        for row in pricereader:
-            prices.append(row)
-    return prices
+    """
+    the bar's price list from nagus, as rows of
+    [name, litres, %vol, crew price, alien price, additives] — the first five
+    are the shape the rows of the former preise.csv had, which
+    /api/v1/prices/ and bar_preise.django rely on; the additives (nagus'
+    "Zusatzstoffe", comma-separated numbers) were appended as a sixth.
+
+    fetched at most every PRICE_CACHE_SECONDS. when nagus cannot be reached
+    the last list that was fetched is served, and an empty one if there is none.
+    """
+    global pricecache, pricecache_time
+    now = timezone.now()
+    if pricecache_time and now - pricecache_time < timedelta(seconds=PRICE_CACHE_SECONDS):
+        return pricecache
+    if not cfg.nagus_pricelist_url:
+        return pricecache
+    try:
+        response = requests.get(cfg.nagus_pricelist_url, timeout=cfg.service_timeout)
+        response.raise_for_status()
+        prices = [
+            [
+                (item.get('Bezeichnung') or "").strip(),
+                _price_value(item.get('Füllmenge'), 'l'),
+                _price_value(item.get('%Vol'), '%'),
+                _price_value(item.get('Member'), '€'),
+                _price_value(item.get('Aliens'), '€'),
+                (item.get('Zusatzstoffe') or "").strip(),
+            ]
+            for item in response.json()['items']
+        ]
+    except Exception as e:
+        logger.warning("could not fetch the price list from %s: %s", cfg.nagus_pricelist_url, e)
+        return pricecache
+    pricecache = prices
+    pricecache_time = now
+    return pricecache

@@ -11,6 +11,7 @@ matelight.cbrp3.c-base.org) — are exercised against patched collaborators, so
 the tests pass away from the c-base network.
 """
 
+import json
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -164,8 +165,7 @@ class MemberApiTest(ApiTestCase):
 class PriceApiTest(ApiTestCase):
     def test_list_returns_the_price_list(self):
         prices = [{"name": "club mate", "price": "1.50"}]
-        # get_prices() reads preise.csv relative to the process cwd, so it is
-        # patched here rather than depending on where pytest was started.
+        # get_prices() asks nagus; that lookup has its own tests below
         with patch("cbeamd.views.api.get_prices", return_value=prices) as get_prices:
             response = self.client.get("/api/v1/prices/")
         self.assertEqual(response.status_code, 200)
@@ -262,3 +262,72 @@ class MatelightApiTest(ApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"playing": None})
         get.assert_called_once_with(url="http://matelight.cbrp3.c-base.org/api/getstatus")
+
+
+class GetPricesTest(TestCase):
+    """get_prices() turns the nagus price list into the rows preise.csv had."""
+
+    NAGUS = {
+        "headings": ["Bezeichnung", "Aliens", "Member", "Füllmenge", "%Vol", "Zusatzstoffe"],
+        "items": [
+            {"Bezeichnung": "Ležák", "Aliens": "3,00€", "Member": "1,50€",
+             "Füllmenge": "0,50l", "%Vol": "4,8", "Zusatzstoffe": "4,5"},
+            {"Bezeichnung": "c-pin (members only)", "Aliens": "NaN€", "Member": "2,50€",
+             "Füllmenge": "", "%Vol": "", "Zusatzstoffe": ""},
+        ],
+    }
+
+    def setUp(self):
+        from cbeamd.views import helpers
+        self.helpers = helpers
+        helpers.pricecache, helpers.pricecache_time = [], None
+        self.addCleanup(setattr, helpers, "pricecache", [])
+        self.addCleanup(setattr, helpers, "pricecache_time", None)
+
+    def nagus(self, **kwargs):
+        return patch("cbeamd.views.helpers.requests.get", **kwargs)
+
+    def test_rows_have_the_csv_shape(self):
+        with self.nagus() as get:
+            get.return_value.json.return_value = self.NAGUS
+            prices = self.helpers.get_prices()
+        self.assertEqual(prices, [
+            ["Ležák", "0,50", "4,8", "1,50", "3,00", "4,5"],
+            ["c-pin (members only)", "", "", "2,50", "", ""],
+        ])
+        self.assertEqual(get.call_args.args[0], "https://nagus.cbrp3.c-base.org/api/pricelist/")
+        self.assertIn("timeout", get.call_args.kwargs)
+
+    def test_the_list_is_cached(self):
+        with self.nagus() as get:
+            get.return_value.json.return_value = self.NAGUS
+            self.helpers.get_prices()
+            self.helpers.get_prices()
+        get.assert_called_once()
+
+    def test_a_stale_list_survives_an_outage(self):
+        with self.nagus() as get:
+            get.return_value.json.return_value = self.NAGUS
+            fresh = self.helpers.get_prices()
+        self.helpers.pricecache_time -= timedelta(hours=1)
+        with self.nagus(side_effect=OSError("no route to host")):
+            self.assertEqual(self.helpers.get_prices(), fresh)
+
+    def test_no_list_at_all_is_empty(self):
+        with self.nagus(side_effect=OSError("no route to host")):
+            self.assertEqual(self.helpers.get_prices(), [])
+
+    def test_get_prices_over_jsonrpc(self):
+        with self.nagus() as get:
+            get.return_value.json.return_value = self.NAGUS
+            response = self.client.post(
+                "/rpc/", json.dumps({"jsonrpc": "2.0", "id": 1, "method": "get_prices", "params": []}),
+                content_type="application/json")
+        self.assertEqual(response.json()["result"][0], ["Ležák", "0,50", "4,8", "1,50", "3,00", "4,5"])
+
+    def test_the_price_page_renders(self):
+        with self.nagus() as get:
+            get.return_value.json.return_value = self.NAGUS
+            response = self.client.get("/bar/preise")
+        self.assertContains(response, "Ležák")
+        self.assertContains(response, "<td>4,5</td>")
