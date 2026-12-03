@@ -7,7 +7,7 @@ the recurrences. The feed is never fetched here: todays_events() takes the
 ics bytes, and update_event_cache() is run against a patched urlopen.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -151,3 +151,22 @@ class UpdateEventCacheTest(SimpleTestCase):
         with patch('cbeamd.views.events.urlopen') as urlopen:
             update_event_cache()
         urlopen.assert_not_called()
+
+    def test_is_refreshed_at_local_midnight(self):
+        # filled at 23:30 berlin time, asked again at 00:30: utc still has the same day
+        helpers.eventcache_time = datetime(2026, 12, 2, 22, 30, tzinfo=dt_timezone.utc)
+        with patch('django.utils.timezone.now', return_value=datetime(2026, 12, 2, 23, 30, tzinfo=dt_timezone.utc)), \
+             patch('cbeamd.views.events.urlopen') as urlopen, \
+             patch('cbeamd.views.events.publish'):
+            urlopen.return_value.read.return_value = FEED
+            update_event_cache()
+        urlopen.assert_called_once()
+
+    def test_same_day_number_a_month_later_is_stale(self):
+        helpers.eventcache_time = datetime(2026, 11, 3, 12, 0, tzinfo=dt_timezone.utc)
+        with patch('django.utils.timezone.now', return_value=datetime(2026, 12, 3, 12, 0, tzinfo=dt_timezone.utc)), \
+             patch('cbeamd.views.events.urlopen') as urlopen, \
+             patch('cbeamd.views.events.publish'):
+            urlopen.return_value.read.return_value = FEED
+            update_event_cache()
+        urlopen.assert_called_once()

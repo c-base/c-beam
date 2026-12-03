@@ -107,7 +107,9 @@ def todays_events(ical, today):
 
 
 def update_event_cache():
-    if helpers.eventcache_time.day == timezone.now().day:
+    # the station's day, not utc's: the cache holds "today's events", and
+    # today turns over at local midnight
+    if timezone.localtime(helpers.eventcache_time).date() == timezone.localdate():
         return
     url = 'https://www.c-base.org/calendar/exported/c-base-events.ics'
     events, event_details = todays_events(urlopen(url).read(), timezone.localdate())
