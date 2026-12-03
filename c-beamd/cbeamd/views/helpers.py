@@ -217,7 +217,7 @@ def send_mail(recipient, text):
 
 pricecache = []
 pricecache_time = None
-PRICE_CACHE_SECONDS = 300
+PRICE_CACHE_SECONDS = 3600
 
 
 def _price_value(value, unit):

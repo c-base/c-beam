@@ -309,7 +309,7 @@ class GetPricesTest(TestCase):
         with self.nagus() as get:
             get.return_value.json.return_value = self.NAGUS
             fresh = self.helpers.get_prices()
-        self.helpers.pricecache_time -= timedelta(hours=1)
+        self.helpers.pricecache_time -= timedelta(seconds=self.helpers.PRICE_CACHE_SECONDS + 1)
         with self.nagus(side_effect=OSError("no route to host")):
             self.assertEqual(self.helpers.get_prices(), fresh)
 
