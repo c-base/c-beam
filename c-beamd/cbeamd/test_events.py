@@ -141,7 +141,8 @@ class UpdateEventCacheTest(SimpleTestCase):
             urlopen.return_value.read.return_value = feed
             update_event_cache()
         self.assertIn('c-lounge (2000-2342)', helpers.eventcache)
-        self.assertEqual(helpers.eventcache_time.date(), today)
+        # the stamp is utc; its date is only "today" once it is read in local time
+        self.assertEqual(timezone.localtime(helpers.eventcache_time).date(), today)
         publish.assert_called_once()
         self.assertEqual(publish.call_args.args[0], 'events/today')
 
