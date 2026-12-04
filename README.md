@@ -77,6 +77,32 @@ make restart      # after source edits
 make down
 ```
 
+### starting at boot
+
+the service has `restart: always`, so the container is restarted when it
+exits and when the machine boots. the policy is stored with the container
+when it is created — an existing one has to be recreated once:
+
+```bash
+make down && make up
+```
+
+docker's daemon does the rest by itself. podman has no daemon; there the
+restart at boot is the job of a systemd unit that ships with podman and has
+to be enabled once, for the account that owns the container:
+
+```bash
+# rootless (the container belongs to a user, e.g. c-beam)
+systemctl --user enable podman-restart.service
+sudo loginctl enable-linger "$USER"   # start that user's services at boot, without a login
+
+# rootful
+sudo systemctl enable podman-restart.service
+```
+
+`make down` removes the container, so after it nothing comes back at boot
+until the next `make up`.
+
 `make up` does not run migrations (`c-beamd/start` only collects static
 files), so after pulling new migrations:
 

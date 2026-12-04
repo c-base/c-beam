@@ -7,6 +7,10 @@ services:
       # own build network (netavark) broke after a kernel update at the station
       network: host
     network_mode: "host"
+    # comes back after a crash and after a reboot. `always`, not
+    # `unless-stopped`: podman has no daemon, the restart at boot is done by
+    # podman-restart.service, and that unit only picks up `always` (README)
+    restart: always
     env_file: .env
     ports:
       - 4254:4254
