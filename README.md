@@ -3,7 +3,7 @@ c-beam
 
 c-beam backend based on django
 
-c-beam API: https://c-beam.cbrp3.c-base.org/api (from crew network only)
+c-beam API: `/api` on the c-beam host (from crew network only)
 
 ## Security Notice
 
@@ -172,11 +172,11 @@ the assistant needs the station's ai server (whisper, chat model, embeddings)
 and the knowledge base, both reachable from the crew network only:
 
 ```
-AI_URL=https://ai.cbrp3.c-base.org/ollama/v1   # empty disables the assistant
+AI_URL=https://ai.example.org/ollama/v1         # empty disables the assistant
 AI_MODEL=gemma4:e4b
 AI_WHISPER_MODEL=Whisper-Large-v3-Turbo
 AI_EMBED_MODEL=nomic-embed-text-v1-GGUF
-RAG_URL=http://lazee-nerdserv.cbrp3.c-base.org:8123
+RAG_URL=http://qdrant.example.org:8123
 RAG_KEY=                                        # empty: no knowledge base, no station_knowledge tool
 RAG_COLLECTION=cbase_knowledge
 KNOWLEDGE_SOURCE=qdrant                         # or sandy: sandy strands over SANDY_URL, slower

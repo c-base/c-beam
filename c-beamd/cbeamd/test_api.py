@@ -7,7 +7,7 @@ the six registered viewsets through the router at /api/v1/.
 
 Nothing here talks to station hardware. The two viewsets that would leave the
 machine — Events (feedparser against www.c-base.org) and Matelight (http to
-matelight.cbrp3.c-base.org) — are exercised against patched collaborators, so
+the matelight) — are exercised against patched collaborators, so
 the tests pass away from the c-base network.
 """
 
@@ -15,6 +15,7 @@ import json
 from datetime import timedelta
 from unittest.mock import patch
 
+import cbeamdcfg as cfg
 from django.contrib.auth.models import User as AuthUser
 from django.test import TestCase
 from django.utils import timezone
@@ -201,8 +202,20 @@ class MatelightApiTest(ApiTestCase):
         {"title": "nyan", "thumbnailName": "nyan.jpg"},
     ]
 
+    def setUp(self):
+        super().setUp()
+        patcher = patch.object(cfg, "matelight_url", "http://matelight.test")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_answers_503_when_no_matelight_is_configured(self):
+        with patch.object(cfg, "matelight_url", ""), patch("cbeamd.views.api.requests.get") as get:
+            response = self.client.get("/api/v1/matelight/")
+        self.assertEqual(response.status_code, 503)
+        get.assert_not_called()
+
     def mock_get(self, payload=None, content=b""):
-        """Stand in for requests.get() against matelight.cbrp3.c-base.org."""
+        """Stand in for requests.get() against the matelight."""
         response = patch("cbeamd.views.api.requests.get").start()
         self.addCleanup(patch.stopall)
         response.return_value.json.return_value = self.videos if payload is None else payload
@@ -214,7 +227,7 @@ class MatelightApiTest(ApiTestCase):
         response = self.client.get("/api/v1/matelight/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), self.videos)
-        get.assert_called_once_with(url="http://matelight.cbrp3.c-base.org/api/getvideos")
+        get.assert_called_once_with(url="http://matelight.test/api/getvideos")
 
     def test_retrieve_finds_a_video_by_title(self):
         self.mock_get()
@@ -232,7 +245,7 @@ class MatelightApiTest(ApiTestCase):
         response = self.client.get("/api/v1/matelight/nyan/play/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"playing": "nyan"})
-        get.assert_called_once_with(url="http://matelight.cbrp3.c-base.org/api/play/nyan")
+        get.assert_called_once_with(url="http://matelight.test/api/play/nyan")
 
     def test_image_returns_the_thumbnail_as_jpeg(self):
         get = self.mock_get(content=b"\xff\xd8jpegbytes")
@@ -242,7 +255,7 @@ class MatelightApiTest(ApiTestCase):
         self.assertEqual(response.content, b"\xff\xd8jpegbytes")
         self.assertEqual(
             get.call_args.kwargs["url"],
-            "http://matelight.cbrp3.c-base.org/assets/thumbs/nyan.jpg",
+            "http://matelight.test/assets/thumbs/nyan.jpg",
         )
 
     def test_image_for_an_unknown_title_is_404(self):
@@ -254,14 +267,14 @@ class MatelightApiTest(ApiTestCase):
         response = self.client.get("/api/v1/matelight/stop/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"stopped": True})
-        get.assert_called_once_with(url="http://matelight.cbrp3.c-base.org/api/stop")
+        get.assert_called_once_with(url="http://matelight.test/api/stop")
 
     def test_status(self):
         get = self.mock_get(payload={"playing": None})
         response = self.client.get("/api/v1/matelight/status/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"playing": None})
-        get.assert_called_once_with(url="http://matelight.cbrp3.c-base.org/api/getstatus")
+        get.assert_called_once_with(url="http://matelight.test/api/getstatus")
 
 
 class GetPricesTest(TestCase):
@@ -281,6 +294,9 @@ class GetPricesTest(TestCase):
         from cbeamd.views import helpers
         self.helpers = helpers
         helpers.pricecache, helpers.pricecache_time = [], None
+        patcher = patch.object(cfg, "nagus_pricelist_url", "https://nagus.test/api/pricelist/")
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.addCleanup(setattr, helpers, "pricecache", [])
         self.addCleanup(setattr, helpers, "pricecache_time", None)
 
@@ -295,7 +311,7 @@ class GetPricesTest(TestCase):
             ["Ležák", "0,50", "4,8", "1,50", "3,00", "4,5"],
             ["c-pin (members only)", "", "", "2,50", "", ""],
         ])
-        self.assertEqual(get.call_args.args[0], "https://nagus.cbrp3.c-base.org/api/pricelist/")
+        self.assertEqual(get.call_args.args[0], "https://nagus.test/api/pricelist/")
         self.assertIn("timeout", get.call_args.kwargs)
 
     def test_the_list_is_cached(self):
@@ -316,6 +332,11 @@ class GetPricesTest(TestCase):
     def test_no_list_at_all_is_empty(self):
         with self.nagus(side_effect=OSError("no route to host")):
             self.assertEqual(self.helpers.get_prices(), [])
+
+    def test_no_url_means_no_lookup(self):
+        with patch.object(cfg, "nagus_pricelist_url", ""), self.nagus() as get:
+            self.assertEqual(self.helpers.get_prices(), [])
+        get.assert_not_called()
 
     def test_get_prices_over_jsonrpc(self):
         with self.nagus() as get:

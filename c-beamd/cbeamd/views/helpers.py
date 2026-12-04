@@ -49,7 +49,7 @@ nerdctrl_cout = _service(cfg.nerdctrl_cout_url)
 cerebrum = _service(cfg.cerebrum_url)
 monitord = _service(cfg.monitord_url)
 c_leuse_c_out = _service(cfg.c_leuse_c_out_url)
-artefact_base_url = "http://[2a02:f28:4::6b39:2d00]/artefact/"
+artefact_base_url = cfg.artefact_base_url
 
 newarrivallist = {}
 newetalist = {}
@@ -172,8 +172,8 @@ def publish(topic, payload, retain=False):
     client on every call and never disconnected it, and had been dead entirely
     since the module-level client was commented out.
     """
-    if not cfg.mqtt_enabled:
-        logger.debug("mqtt disabled, dropping publish to %s", topic)
+    if not cfg.mqtt_enabled or not cfg.mqtt_server:
+        logger.debug("mqtt disabled or no MQTT_SERVER set, dropping publish to %s", topic)
         return
 
     auth = {'username': cfg.mqtt_client_name}

@@ -510,7 +510,7 @@ def login_tocen(bot, ievent):
        f = open('%s/%s' % (tocendir, userid), 'w')
        f.write(user)
        f.close()
-    httpurl = "http://10.0.1.27:8080"
+    httpurl = os.environ.get('CBEAM_TOCEN_URL', 'http://localhost:8080')
     return ievent.reply('%s/login/%s' % (httpurl, userid))
 
 
@@ -832,7 +832,7 @@ def remind(user, reminder):
 
 def setdigitalmeter(meterid, value):
 
-    os.system('curl -d \'{"method":"set_digital_meter","id":0,"params":[%d,"%s"]}\' http://altar.cbrp3.c-base.org:4568/jsonrpc' % (meterid, value))
+    os.system('curl -d \'{"method":"set_digital_meter","id":0,"params":[%d,"%s"]}\' %s' % (meterid, value, cfg.altar_url))
     return "aye"
 
 def events():

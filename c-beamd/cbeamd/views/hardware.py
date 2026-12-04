@@ -9,6 +9,7 @@ import traceback
 from threading import Timer
 from urllib.request import urlopen
 
+import cbeamdcfg as cfg
 from django.shortcuts import render
 from django.utils import timezone
 from ..json_rpc_client import jsonrpc_method
@@ -58,10 +59,12 @@ def artefact_list(request):
     returns a list of available artefacts
     """
     artefactlist = {}
-    if True:  # artefactcache_time + timedelta(hours=1) < timezone.now():
+    if not cfg.artefact_list_url:
+        artefactlist = helpers.artefactcache
+    elif True:  # artefactcache_time + timedelta(hours=1) < timezone.now():
         parser = MyHTMLParser()
         try:
-            response = urlopen("http://10.0.1.44/artefact/").read().decode('utf-8')
+            response = urlopen(cfg.artefact_list_url).read().decode('utf-8')
             parser.feed(response)
             artefacts = parser.get_artefacts()
             artefactlist = [{'name': key, 'slug': artefacts[key]} for key in artefacts.keys()]

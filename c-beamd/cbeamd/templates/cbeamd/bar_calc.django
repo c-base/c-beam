@@ -134,8 +134,8 @@ td {
 <br>
 <table class="center" width="100%">
     <tr>
-        <td><a href="https://c-beam.cbrp3.c-base.org/bar/preise" class="btn btn-default btn-lg btn-block btn-high">GETRA:NKELISTE</a></td>
-        <td><a href="https://c-beam.cbrp3.c-base.org/bar/abrechnung" class="btn btn-default btn-lg btn-block">ABRECHNUNG</a></td>
+        <td><a href="/bar/preise" class="btn btn-default btn-lg btn-block btn-high">GETRA:NKELISTE</a></td>
+        <td><a href="/bar/abrechnung" class="btn btn-default btn-lg btn-block">ABRECHNUNG</a></td>
     </tr>
 </table>
 

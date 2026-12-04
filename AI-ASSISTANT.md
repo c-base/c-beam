@@ -17,12 +17,12 @@ Terminal im Stil des Activity-Logs und wird auf Wunsch vorgelesen.
 
 Beteiligte Dienste, alle nur aus dem Crew-Netz erreichbar:
 
-| Dienst | Adresse (Standard) | Protokoll | Aufgabe |
+| Dienst | Adresse (aus `.env`) | Protokoll | Aufgabe |
 |---|---|---|---|
-| KI-Server (Lemonade/llama.cpp hinter Ollama-Fassade) | `https://ai.cbrp3.c-base.org/ollama/v1` | OpenAI-kompatibles HTTP | Whisper, Chat-Modell, Embeddings, Modellliste |
-| Qdrant | `http://lazee-nerdserv.cbrp3.c-base.org:8123` | Qdrant REST, `api-key`-Header | Wissensdatenbank, Collection `cbase_knowledge` |
-| Sandy Strands | `wss://ai.cbrp3.c-base.org:8444/ws/voice` | WebSocket, JSON und PCM-Audio | Alternative Wissensquelle mit eigener RAG |
-| c-beam | `https://c-beam.cbrp3.c-base.org/rpc/` | JSON-RPC 2.0 | Stationsdaten und Aktionen hinter den Werkzeugen |
+| KI-Server (Lemonade/llama.cpp hinter Ollama-Fassade) | `AI_URL` | OpenAI-kompatibles HTTP | Whisper, Chat-Modell, Embeddings, Modellliste |
+| Qdrant | `RAG_URL` | Qdrant REST, `api-key`-Header | Wissensdatenbank, Collection `cbase_knowledge` |
+| Sandy Strands | `SANDY_URL` | WebSocket, JSON und PCM-Audio | Alternative Wissensquelle mit eigener RAG |
+| c-beam | `/rpc/` auf dem c-beam-Host | JSON-RPC 2.0 | Stationsdaten und Aktionen hinter den Werkzeugen |
 
 Die Adressen sind in den Experteneinstellungen überschreibbar (siehe Abschnitt 12).
 
@@ -417,13 +417,13 @@ Standard.
 
 | Schlüssel | Standard | Bedeutung |
 |---|---|---|
-| `pref_ai_url` | `https://ai.cbrp3.c-base.org/ollama/v1` | OpenAI-kompatible Basis des KI-Servers |
+| `pref_ai_url` | Adresse des KI-Servers im Crew-Netz | OpenAI-kompatible Basis des KI-Servers |
 | `pref_ai_model` | `gemma4:e4b` | Chat-Modell, Liste von `/models` |
 | `pref_knowledge_source` | `qdrant` | `qdrant` oder `sandy` |
-| `pref_rag_url` | `http://lazee-nerdserv.cbrp3.c-base.org:8123` | Qdrant |
+| `pref_rag_url` | Adresse von Qdrant im Crew-Netz | Qdrant |
 | `pref_rag_key` | leer | Qdrant `api-key`; ohne Key wird das Wissenswerkzeug nicht angeboten |
 | `pref_rag_collection` | `cbase_knowledge` | Collection |
-| `pref_sandy_url` | `wss://ai.cbrp3.c-base.org:8444/ws/voice` | Sandys Voice-WebSocket |
+| `pref_sandy_url` | Adresse von Sandy im Crew-Netz | Sandys Voice-WebSocket |
 | `pref_sandy_audio` | aus | Sandys Stimme abspielen |
 | `pref_voice_speak` | aus | Antworten vorlesen |
 | `pref_voice_say_cbase` / `_cbeam` / `_crew` | siehe Abschnitt 10 | Aussprache |

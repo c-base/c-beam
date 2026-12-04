@@ -168,6 +168,7 @@ def test_knowledge_paragraph_follows_the_tool(client, complete, monkeypatch):
     ask(client, 'hallo')
     assert 'station_knowledge' not in complete.call_args.args[0][0]['content']
     monkeypatch.setattr(cfg, 'rag_key', 'secret')
+    monkeypatch.setattr(cfg, 'rag_url', 'http://qdrant.test:8123')
     ask(client, 'hallo')
     assert 'station_knowledge' in complete.call_args.args[0][0]['content']
 

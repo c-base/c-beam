@@ -285,7 +285,8 @@ TTSGREETING = "Hallo %s, willkommen an bord"
 
 CRISPY_TEMPLATE_PACK = 'bootstrap3'
 
-CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='https://c-beam.cbrp3.c-base.org', cast=lambda v: [s.strip() for s in v.split(',')])
+# the origins c-beam is served from behind a proxy, e.g. https://c-beam.example.org
+CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default='', cast=lambda v: [s.strip() for s in v.split(',') if s.strip()])
 
 # Security settings
 SECURE_BROWSER_XSS_FILTER = True

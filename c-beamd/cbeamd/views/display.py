@@ -9,6 +9,7 @@ import random
 import re
 from datetime import date
 
+import cbeamdcfg as cfg
 import feedparser
 import requests
 from django.contrib.auth.decorators import login_required
@@ -50,8 +51,24 @@ def lte(request, user, args):
 
 @jsonrpc_method('setdigitalmeter')
 def setdigitalmeter(request, meterid, value):
-    os.system('curl -d \'{"method":"set_digital_meter","id":0,"params":[%d,"%s"]}\' http://altar.cbrp3.c-base.org:4568/jsonrpc' % (meterid, value))
+    if cfg.altar_url:
+        try:
+            requests.post(
+                cfg.altar_url, timeout=cfg.service_timeout,
+                json={"method": "set_digital_meter", "id": 0, "params": [int(meterid), str(value)]})
+        except Exception as e:
+            logger.warning("could not set digital meter %s on the altar: %s", meterid, e)
     return "aye"
+
+
+def _open_on_nerdctrl(base, path=""):
+    """
+    show a page on nerdctrl. `base` is a configured base url (cfg.cbeam_url,
+    cfg.c_flo_url) or a full public url; a blank one means that service is
+    not configured, and nothing is sent.
+    """
+    if base:
+        publish("nerdctrl/open", base.rstrip('/') + path if path else base)
 
 
 @jsonrpc_method('ddate')
@@ -96,38 +113,38 @@ def cerebrumNotify(request, device_name, event_source_path, new_state):
         elif new_state == 1:
             publish("nerdctrl/open", "https://logbuch.c-base.org/")
         elif new_state == 2:
-            publish("nerdctrl/open", "http://c-flo.cbrp3.c-base.org/mainhall/")
+            _open_on_nerdctrl(cfg.c_flo_url, "/mainhall/")
         elif new_state == 3:
-            publish("nerdctrl/open", "http://c-flo.cbrp3.c-base.org/events/")
+            _open_on_nerdctrl(cfg.c_flo_url, "/events/")
     if event_source_path == '/schaltergang/10':
         if new_state == 0:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/c-base-map")
+            _open_on_nerdctrl(cfg.cbeam_url, "/c-base-map")
         elif new_state == 1:
             publish("nerdctrl/open", "http://cbag3.c-base.org/artefact")
         elif new_state == 2:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/missions")
+            _open_on_nerdctrl(cfg.cbeam_url, "/missions")
         elif new_state == 3:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/weather")
+            _open_on_nerdctrl(cfg.cbeam_url, "/weather")
     if event_source_path == '/schaltergang/11':
         if new_state == 0:
-            # publish("nerdctrl/open", "http://c-beam.cbrp3.c-base.org/bvg")
+            # _open_on_nerdctrl(cfg.cbeam_url, "/bvg")
             publish("nerdctrl/open", "https://weilsiedichlieben.de?id=8089019&bus=true&express=true&ferry=true&regional=true&suburban=true&subway=true&tram=true&value=Berlin+Jannowitzbr%C3%BCcke&when=5&results=8&fontSize=26&id=732538&bus=true&express=true&ferry=true&regional=true&suburban=true&subway=true&tram=true&value=Heinrich-Heine-Str.+%28U%29%2C+Berlin&when=5&results=8&fontSize=26")
         elif new_state == 1:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/sensors")
+            _open_on_nerdctrl(cfg.cbeam_url, "/sensors")
         elif new_state == 2:
-            # publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/rickshaw/examples/fixed.html")
-            publish("nerdctrl/open", "http://c-flo.cbrp3.c-base.org/bar-status/")
+            # _open_on_nerdctrl(cfg.cbeam_url, "/rickshaw/examples/fixed.html")
+            _open_on_nerdctrl(cfg.c_flo_url, "/bar-status/")
         else:
-            # publish("nerdctrl/open", "http://c-beam.cbrp3.c-base.org/nerdctrl")
-            publish("nerdctrl/open", "http://c-flo.cbrp3.c-base.org/internet/")
+            # _open_on_nerdctrl(cfg.cbeam_url, "/nerdctrl")
+            _open_on_nerdctrl(cfg.c_flo_url, "/internet/")
     if event_source_path == '/schaltergang/12':
         if new_state == 0:
-            publish("nerdctrl/open", "http://c-beam.cbrp3.c-base.org/ceitloch")
+            _open_on_nerdctrl(cfg.cbeam_url, "/ceitloch")
         elif new_state == 1:
             # publish("nerdctrl/open", "http://visibletweets.com/#query=@cbase&animation=2")
             publish("nerdctrl/open", "https://www.c-base.org")
         elif new_state == 2:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/reddit")
+            _open_on_nerdctrl(cfg.cbeam_url, "/reddit")
         else:
             publish("nerdctrl/open", "http://vimeo.com/cbase/videos")
 

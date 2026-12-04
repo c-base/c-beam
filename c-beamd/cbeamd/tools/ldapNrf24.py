@@ -1,4 +1,5 @@
 import ldap
+import os
 import sys
 import logging
 
@@ -72,8 +73,8 @@ if __name__ == '__main__':
     nrf24UUid = sys.argv[1]
 
     logger.warning("[%s] appeared" % nrf24UUid)
-    # anonymous bind against lea
-    f = LdapNrf24Check("ldap://10.0.1.7:389/", 'ou=crew,dc=c-base,dc=org', '', '', 'nrf24', '(memberOf=cn=crew,ou=groups,dc=c-base,dc=org)')
+    # anonymous bind against the crew ldap, e.g. LDAP_URL=ldap://ldap.example.org:389/
+    f = LdapNrf24Check(os.environ['LDAP_URL'], 'ou=crew,dc=c-base,dc=org', '', '', 'nrf24', '(memberOf=cn=crew,ou=groups,dc=c-base,dc=org)')
     userDn = f.getUserForNrf24(nrf24UUid)
     logger.warning("[%s] known as" % userDn)
 

@@ -69,13 +69,13 @@ eta_timeout = 120
 # TODO: move strings to settings
 # mqtt = paho.Client("c-beam")  # Temporarily disabled for testing
 mqttserver = "127.0.0.1"
-# cout = ServiceProxy('http://shout.cbrp3.c-base.org:1775/')
-# ampelrpc = ServiceProxy('http://10.0.1.24:1337/')
-# nerdctrl_cout = ServiceProxy('http://nerdctrl.cbrp3.c-base.org:1775/')
-# cerebrum = ServiceProxy('http://c-leuse.cbrp3.c-base.org:7777/')
-# monitord = ServiceProxy('http://:c-leuse.cbrp3.c-base.org:9090/')
-# c_leuse_c_out = ServiceProxy('http://c-leuse.cbrp3.c-base.org:1775/')
-artefact_base_url = "http://[2a02:f28:4::6b39:2d00]/artefact/"
+# cout = ServiceProxy('http://shout.example.org:1775/')
+# ampelrpc = ServiceProxy('http://192.0.2.24:1337/')
+# nerdctrl_cout = ServiceProxy('http://nerdctrl.example.org:1775/')
+# cerebrum = ServiceProxy('http://c-leuse.example.org:7777/')
+# monitord = ServiceProxy('http://:c-leuse.example.org:9090/')
+# c_leuse_c_out = ServiceProxy('http://c-leuse.example.org:1775/')
+artefact_base_url = "http://[2001:db8::1]/artefact/"
 
 newarrivallist = {}
 newetalist = {}
@@ -170,7 +170,7 @@ def force_login(request, user):
     publish("user/boarding", json.dumps(payload))
     publish('user/who', json.dumps(who_result()), retain=True)
 
-    # publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/welcome/%s" % str(u.username))
+    # publish("nerdctrl/open", "https://c-beam.example.org/welcome/%s" % str(u.username))
     if u.status == "eta":
         u.eta = ""
     oldstatus = u.status
@@ -1418,7 +1418,7 @@ def artefact_list(request):
     if True:  # artefactcache_time + timedelta(hours=1) < timezone.now():
         parser = MyHTMLParser()
         try:
-            response = urlopen("http://10.0.1.44/artefact/").read().decode('utf-8')
+            response = urlopen("http://192.0.2.44/artefact/").read().decode('utf-8')
             parser.feed(response)
             artefacts = parser.get_artefacts()
             artefactlist = [{'name': key, 'slug': artefacts[key]} for key in artefacts.keys()]
@@ -1589,7 +1589,7 @@ def rainbow(request):
 
 @jsonrpc_method('setdigitalmeter')
 def setdigitalmeter(request, meterid, value):
-    os.system('curl -d \'{"method":"set_digital_meter","id":0,"params":[%d,"%s"]}\' http://altar.cbrp3.c-base.org:4568/jsonrpc' % (meterid, value))
+    os.system('curl -d \'{"method":"set_digital_meter","id":0,"params":[%d,"%s"]}\' http://altar.example.org:4568/jsonrpc' % (meterid, value))
     return "aye"
 
 
@@ -1905,38 +1905,38 @@ def cerebrumNotify(request, device_name, event_source_path, new_state):
         elif new_state == 1:
             publish("nerdctrl/open", "https://logbuch.c-base.org/")
         elif new_state == 2:
-            publish("nerdctrl/open", "http://c-flo.cbrp3.c-base.org/mainhall/")
+            publish("nerdctrl/open", "http://c-flo.example.org/mainhall/")
         elif new_state == 3:
-            publish("nerdctrl/open", "http://c-flo.cbrp3.c-base.org/events/")
+            publish("nerdctrl/open", "http://c-flo.example.org/events/")
     if event_source_path == '/schaltergang/10':
         if new_state == 0:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/c-base-map")
+            publish("nerdctrl/open", "https://c-beam.example.org/c-base-map")
         elif new_state == 1:
             publish("nerdctrl/open", "http://cbag3.c-base.org/artefact")
         elif new_state == 2:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/missions")
+            publish("nerdctrl/open", "https://c-beam.example.org/missions")
         elif new_state == 3:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/weather")
+            publish("nerdctrl/open", "https://c-beam.example.org/weather")
     if event_source_path == '/schaltergang/11':
         if new_state == 0:
-            # publish("nerdctrl/open", "http://c-beam.cbrp3.c-base.org/bvg")
+            # publish("nerdctrl/open", "http://c-beam.example.org/bvg")
             publish("nerdctrl/open", "https://weilsiedichlieben.de?id=8089019&bus=true&express=true&ferry=true&regional=true&suburban=true&subway=true&tram=true&value=Berlin+Jannowitzbr%C3%BCcke&when=5&results=8&fontSize=26&id=732538&bus=true&express=true&ferry=true&regional=true&suburban=true&subway=true&tram=true&value=Heinrich-Heine-Str.+%28U%29%2C+Berlin&when=5&results=8&fontSize=26")
         elif new_state == 1:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/sensors")
+            publish("nerdctrl/open", "https://c-beam.example.org/sensors")
         elif new_state == 2:
-            # publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/rickshaw/examples/fixed.html")
-            publish("nerdctrl/open", "http://c-flo.cbrp3.c-base.org/bar-status/")
+            # publish("nerdctrl/open", "https://c-beam.example.org/rickshaw/examples/fixed.html")
+            publish("nerdctrl/open", "http://c-flo.example.org/bar-status/")
         else:
-            # publish("nerdctrl/open", "http://c-beam.cbrp3.c-base.org/nerdctrl")
-            publish("nerdctrl/open", "http://c-flo.cbrp3.c-base.org/internet/")
+            # publish("nerdctrl/open", "http://c-beam.example.org/nerdctrl")
+            publish("nerdctrl/open", "http://c-flo.example.org/internet/")
     if event_source_path == '/schaltergang/12':
         if new_state == 0:
-            publish("nerdctrl/open", "http://c-beam.cbrp3.c-base.org/ceitloch")
+            publish("nerdctrl/open", "http://c-beam.example.org/ceitloch")
         elif new_state == 1:
             # publish("nerdctrl/open", "http://visibletweets.com/#query=@cbase&animation=2")
             publish("nerdctrl/open", "https://www.c-base.org")
         elif new_state == 2:
-            publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/reddit")
+            publish("nerdctrl/open", "https://c-beam.example.org/reddit")
         else:
             publish("nerdctrl/open", "http://vimeo.com/cbase/videos")
 
@@ -2038,7 +2038,7 @@ def set_first_password(request, user):
     text += '$jemand, wahrscheinlich du selbst, hat dein c-beam initialpasswort gesetzt.\n\nklicke auf den folgenden link, '
     text += 'um das passwort zu aktivieren:\n\n'
     text += 'https://ein-link-der-von-ueberall-erreichbar-sein-sollte.org/approve/%s\n\n' % token
-    text += 'du solltest dein initialpasswort mo:glchst bald unter https://member.cbrp3.c-base.org und in der app a:ndern.\n\n'
+    text += 'du solltest dein initialpasswort mo:glchst bald unter https://member.example.org und in der app a:ndern.\n\n'
     text += 'dance fu:r die beachtung der sicherheitshinweise\nihr bordcomputer\n\n'
     send_mail(recipient, text)
 
@@ -2556,13 +2556,13 @@ class MatelightViewSet(viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def list(self, request):
-        url = "http://matelight.cbrp3.c-base.org/api/getvideos"
+        url = "http://matelight.example.org/api/getvideos"
         response = requests.get(url=url)
         videos = response.json()
         return Response(videos)
 
     def retrieve(self, request, **kwargs):
-        url = "http://matelight.cbrp3.c-base.org/api/getvideos"
+        url = "http://matelight.example.org/api/getvideos"
         response = requests.get(url=url)
         videos = response.json()
         video = next((x for x in videos if x['title'] == kwargs['pk']), None)
@@ -2574,7 +2574,7 @@ class MatelightViewSet(viewsets.ViewSet):
     @action(detail=True, methods=['get'])
     def play(self, request, *args, **kwargs):
         """Play a specific video on the Matelight display."""
-        url = "http://matelight.cbrp3.c-base.org/api/play/" + kwargs['pk']
+        url = "http://matelight.example.org/api/play/" + kwargs['pk']
         response = requests.get(url=url)
         result = response.json()
         return Response(result)
@@ -2582,12 +2582,12 @@ class MatelightViewSet(viewsets.ViewSet):
     @action(detail=True, methods=['get'])
     def image(self, request, *args, **kwargs):
         """Get the thumbnail image for a specific video."""
-        url = "http://matelight.cbrp3.c-base.org/api/getvideos"
+        url = "http://matelight.example.org/api/getvideos"
         response = requests.get(url=url)
         videos = response.json()
         video = next((x for x in videos if x['title'] == kwargs['pk']), None)
         if video:
-            url = "http://matelight.cbrp3.c-base.org/assets/thumbs/" + video['thumbnailName']
+            url = "http://matelight.example.org/assets/thumbs/" + video['thumbnailName']
             response = requests.get(url=url)
             return HttpResponse(response.content, content_type='image/jpeg')
         else:
@@ -2596,7 +2596,7 @@ class MatelightViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'])
     def stop(self, request):
         """Stop the currently playing video."""
-        url = "http://matelight.cbrp3.c-base.org/api/stop"
+        url = "http://matelight.example.org/api/stop"
         response = requests.get(url=url)
         result = response.json()
         return Response(result)
@@ -2604,7 +2604,7 @@ class MatelightViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'])
     def status(self, request):
         """Get the current status of the Matelight system."""
-        url = "http://matelight.cbrp3.c-base.org/api/getstatus"
+        url = "http://matelight.example.org/api/getstatus"
         response = requests.get(url=url)
         status_data = response.json()
         return Response(status_data)

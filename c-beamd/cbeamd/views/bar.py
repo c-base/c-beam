@@ -39,7 +39,7 @@ def trafotron(request, value):
     # print("trafotron: " + str(newval))
     # logger.error("trafotron: " + str(newval))
     # os.system("amixer -c 0 set Master %d%%" % newval)
-    # the c_out service on c-leuse.cbrp3.c-base.org:1775 is currently down,
+    # the c_out service on c-leuse (C_LEUSE_C_OUT_URL) is currently down,
     # so the volume is not forwarded for now
     # try:
     #     logger.debug(c_leuse_c_out.setvolume(newval))

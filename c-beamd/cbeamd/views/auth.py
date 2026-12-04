@@ -60,7 +60,7 @@ def force_login(request, user):
     publish("user/boarding", json.dumps(payload))
     publish('user/who', json.dumps(who_result()), retain=True)
 
-    # publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/welcome/%s" % str(u.username))
+    # publish("nerdctrl/open", cfg.cbeam_url + "/welcome/%s" % str(u.username))
     if u.status == "eta":
         u.eta = ""
     oldstatus = u.status

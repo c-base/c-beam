@@ -87,6 +87,7 @@ def test_levels_are_fixed_per_tool():
 def test_station_knowledge_is_offered_only_with_a_key(monkeypatch):
     assert 'station_knowledge' not in tools.names(tools.available())
     monkeypatch.setattr(cfg, 'rag_key', 'secret')
+    monkeypatch.setattr(cfg, 'rag_url', 'http://qdrant.test:8123')
     assert 'station_knowledge' in tools.names(tools.available())
 
 
@@ -200,6 +201,7 @@ def test_station_failure_becomes_an_assistant_error(request_as_smile):
 
 def test_assistant_errors_pass_through(request_as_smile, monkeypatch):
     monkeypatch.setattr(cfg, 'rag_key', 'secret')
+    monkeypatch.setattr(cfg, 'rag_url', 'http://qdrant.test:8123')
     with mock.patch('cbeamd.assistant.tools.knowledge.search', side_effect=AssistantError('wissensdatenbank: zugriff verweigert')):
         with pytest.raises(AssistantError, match='zugriff verweigert'):
             prepared('station_knowledge', {'query': 'wlan'}).run(request_as_smile)
@@ -268,6 +270,7 @@ def test_long_lists_are_cut(request_as_smile):
 
 def test_station_knowledge_passes_the_query(request_as_smile, monkeypatch):
     monkeypatch.setattr(cfg, 'rag_key', 'secret')
+    monkeypatch.setattr(cfg, 'rag_url', 'http://qdrant.test:8123')
     with mock.patch('cbeamd.assistant.tools.knowledge.search', return_value='[quelle]\ntext') as search:
         action = prepared('station_knowledge', {'query': ' wlan  passwort '})
         assert action.run(request_as_smile) == '[quelle]\ntext'

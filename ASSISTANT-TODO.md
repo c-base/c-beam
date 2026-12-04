@@ -30,8 +30,8 @@ Grundentscheidungen:
 ## 0. Vorbereitung
 
 - [ ] Timeout des Reverse-Proxys vor c-beam prüfen: mindestens 90 s für `/assistant/`.
-- [x] Prüfen, dass der c-beam-Container `https://ai.cbrp3.c-base.org/ollama/v1` und
-      `http://lazee-nerdserv.cbrp3.c-base.org:8123` erreicht: vom Host aus am 2026-10-29
+- [x] Prüfen, dass der c-beam-Container den KI-Server (`AI_URL`) und Qdrant
+      (`RAG_URL`) erreicht: vom Host aus am 2026-10-29
       geprüft, der Container läuft mit `network_mode: host` und sieht dasselbe Netz.
 - [x] Qdrant-`api-key` besorgen und in die `.env` eintragen (nicht ins Repo). Suche gegen
       die echte Collection geprüft am 2026-10-29 (768 Dimensionen, unbenannter Vektor).
