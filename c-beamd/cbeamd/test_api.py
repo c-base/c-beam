@@ -293,12 +293,13 @@ class GetPricesTest(TestCase):
     def setUp(self):
         from cbeamd.views import helpers
         self.helpers = helpers
-        helpers.pricecache, helpers.pricecache_time = [], None
+        helpers.pricecache, helpers.pricecache_time, helpers.pricecache_retry_at = [], None, None
         patcher = patch.object(cfg, "nagus_pricelist_url", "https://nagus.test/api/pricelist/")
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(setattr, helpers, "pricecache", [])
         self.addCleanup(setattr, helpers, "pricecache_time", None)
+        self.addCleanup(setattr, helpers, "pricecache_retry_at", None)
 
     def nagus(self, **kwargs):
         return patch("cbeamd.views.helpers.requests.get", **kwargs)
@@ -312,7 +313,7 @@ class GetPricesTest(TestCase):
             ["c-pin (members only)", "", "", "2,50", "", ""],
         ])
         self.assertEqual(get.call_args.args[0], "https://nagus.test/api/pricelist/")
-        self.assertIn("timeout", get.call_args.kwargs)
+        self.assertEqual(get.call_args.kwargs["timeout"], self.helpers.PRICE_TIMEOUT)
 
     def test_the_list_is_cached(self):
         with self.nagus() as get:
@@ -332,6 +333,35 @@ class GetPricesTest(TestCase):
     def test_no_list_at_all_is_empty(self):
         with self.nagus(side_effect=OSError("no route to host")):
             self.assertEqual(self.helpers.get_prices(), [])
+
+    def test_a_failed_fetch_is_not_repeated_at_once(self):
+        with self.nagus(side_effect=OSError("timed out")) as get:
+            self.helpers.get_prices()
+            self.helpers.get_prices()
+        get.assert_called_once()
+
+    def test_a_failed_fetch_is_retried_after_the_pause(self):
+        with self.nagus(side_effect=OSError("timed out")):
+            self.helpers.get_prices()
+        self.helpers.pricecache_retry_at -= timedelta(seconds=self.helpers.PRICE_RETRY_SECONDS + 1)
+        with self.nagus() as get:
+            get.return_value.json.return_value = self.NAGUS
+            self.assertEqual(len(self.helpers.get_prices()), 2)
+        get.assert_called_once()
+        self.assertIsNone(self.helpers.pricecache_retry_at)
+
+    def test_a_fetch_in_progress_does_not_block_other_callers(self):
+        with self.nagus() as get:
+            get.return_value.json.return_value = self.NAGUS
+            self.helpers.get_prices()
+        cached = list(self.helpers.pricecache)
+        self.helpers.pricecache_time -= timedelta(seconds=self.helpers.PRICE_CACHE_SECONDS + 1)
+        # another thread is asking nagus right now
+        self.assertTrue(self.helpers._price_lock.acquire(blocking=False))
+        self.addCleanup(self.helpers._price_lock.release)
+        with self.nagus() as get:
+            self.assertEqual(self.helpers.get_prices(), cached)
+        get.assert_not_called()
 
     def test_no_url_means_no_lookup(self):
         with patch.object(cfg, "nagus_pricelist_url", ""), self.nagus() as get:

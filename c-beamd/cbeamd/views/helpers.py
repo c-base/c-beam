@@ -8,6 +8,7 @@ import logging
 import smtplib
 import ssl
 import string
+import threading
 from datetime import timedelta
 from email.mime.text import MIMEText
 from random import choice
@@ -217,7 +218,15 @@ def send_mail(recipient, text):
 
 pricecache = []
 pricecache_time = None
+# set after a failed fetch: nagus is not asked again before this moment
+pricecache_retry_at = None
 PRICE_CACHE_SECONDS = 3600
+PRICE_RETRY_SECONDS = 60
+# (connect, read) — shorter than cfg.service_timeout: an unreachable nagus
+# should cost a second, and the list is a small json document
+PRICE_TIMEOUT = (1, 3)
+# held while one thread asks nagus; the others serve what is cached meanwhile
+_price_lock = threading.Lock()
 
 
 def _price_value(value, unit):
@@ -236,15 +245,33 @@ def get_prices():
 
     fetched at most every PRICE_CACHE_SECONDS. when nagus cannot be reached
     the last list that was fetched is served, and an empty one if there is none.
+
+    a nagus that is down must not hold up requests: a failed fetch is not
+    repeated for PRICE_RETRY_SECONDS, only one thread fetches at a time, and
+    everyone else gets the cached list at once. the state is per process, so
+    each gunicorn worker pays for its own failed attempt.
     """
-    global pricecache, pricecache_time
+    global pricecache, pricecache_time, pricecache_retry_at
     now = timezone.now()
     if pricecache_time and now - pricecache_time < timedelta(seconds=PRICE_CACHE_SECONDS):
         return pricecache
     if not cfg.nagus_pricelist_url:
         return pricecache
+    if pricecache_retry_at and now < pricecache_retry_at:
+        return pricecache
+    if not _price_lock.acquire(blocking=False):
+        return pricecache
     try:
-        response = requests.get(cfg.nagus_pricelist_url, timeout=cfg.service_timeout)
+        return _fetch_prices(now)
+    finally:
+        _price_lock.release()
+
+
+def _fetch_prices(now):
+    """ask nagus and update the cache; call with _price_lock held."""
+    global pricecache, pricecache_time, pricecache_retry_at
+    try:
+        response = requests.get(cfg.nagus_pricelist_url, timeout=PRICE_TIMEOUT)
         response.raise_for_status()
         prices = [
             [
@@ -258,8 +285,11 @@ def get_prices():
             for item in response.json()['items']
         ]
     except Exception as e:
-        logger.warning("could not fetch the price list from %s: %s", cfg.nagus_pricelist_url, e)
+        logger.warning("could not fetch the price list from %s, next attempt in %ss: %s",
+                       cfg.nagus_pricelist_url, PRICE_RETRY_SECONDS, e)
+        pricecache_retry_at = now + timedelta(seconds=PRICE_RETRY_SECONDS)
         return pricecache
     pricecache = prices
     pricecache_time = now
+    pricecache_retry_at = None
     return pricecache
