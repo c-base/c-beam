@@ -1,23 +1,13 @@
 # agents
 
-this file defines the agents available in the c-beam workspace.
+this file describes the kinds of work an ai coding agent is expected to help with in the c-beam workspace. it is a statement of intent, not configuration: none of the roles below exists as an agent definition (there is no `.claude/agents/` directory), and no tool reads this file to create them. whichever agent works here takes on the role the task calls for.
 
-## general agent
+the conventions every one of them follows are in `DEVELOPMENT.md`.
 
-the default agent for general coding tasks, refactoring, and development work.
+## roles
 
-## django agent
-
-specialized agent for django-specific tasks, including models, views, templates, and django rest framework.
-
-## testing agent
-
-agent focused on testing, test generation, and quality assurance.
-
-## documentation agent
-
-agent for generating and maintaining documentation, including api docs and code comments.
-
-## security agent
-
-agent specialized in security analysis, vulnerability assessment, and secure coding practices.
+- **general** — everyday coding tasks, refactoring and development work.
+- **django** — models, views, templates and django rest framework. both api surfaces, json-rpc and rest, stay available.
+- **testing** — writing and maintaining tests; `pytest` from the repository root is the check before a commit.
+- **documentation** — `README.md`, api docs and code comments, in the lowercase style `DEVELOPMENT.md` asks for.
+- **security** — security analysis and secure coding. `DEBUG` being on and the json-rpc surface being open on the crew network are decisions, not oversights.

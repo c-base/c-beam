@@ -41,9 +41,8 @@ c-beamd/cbeamd/node_modules
 # without them — so they belong in the image. build them before the image with
 # `npm run build` in c-beamd/cbeamd. node_modules stays out.
 
-# docs build output and pre-split reference copy
+# docs build output
 c-beamd/cbeamd/doc/_build
-c-beamd/cbeamd/views_original.py.bak
 
 # editor / os cruft
 **/*.swp

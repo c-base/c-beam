@@ -21,8 +21,15 @@ c-beam API: `/api` on the c-beam host (from crew network only)
 2. **Set up environment variables**
    ```bash
    cp .env.example .env
-   # Edit .env with your configuration
+   # generate a key and put it into .env as SECRET_KEY=...
+   python -c "import secrets; print(secrets.token_urlsafe(50))"
    ```
+
+   `SECRET_KEY` has no default: without it in `.env` (or the environment) every
+   `manage.py` command and `pytest` fail on import with
+   `UndefinedValueError: SECRET_KEY not found`, so do this before the steps
+   below. The other entries in `.env.example` are placeholders too — see
+   [Environment Variables](#environment-variables).
 
 3. **Install dependencies**
    ```bash
@@ -38,9 +45,15 @@ c-beam API: `/api` on the c-beam host (from crew network only)
 
 5. **Run tests**
    ```bash
-   pytest                        # from the repository root
+   cd ..                         # back to the repository root, where pytest.ini lives
+   pytest
    MQTT_ENABLED=False pytest     # away from the c-base network
+   pytest c-beamd/cbeamd/test_jsonrpc.py::TestJSONRPCHandler::test_parse_error   # a single test
    ```
+
+   `pytest.ini` supplies the settings module and puts `c-beamd/` on the python
+   path, so no `PYTHONPATH` or `DJANGO_SETTINGS_MODULE` has to be set by hand.
+   pytest itself comes with `requirements.txt`.
 
    From the repository root, `make test` does the same with `MQTT_ENABLED=False` already
    set, `make coverage` adds a line and branch coverage report, and
@@ -48,6 +61,7 @@ c-beam API: `/api` on the c-beam host (from crew network only)
 
 6. **Start development server**
    ```bash
+   cd c-beamd
    python manage.py runserver
    ```
 
@@ -221,12 +235,7 @@ front of c-beam needs a read timeout of at least 90 s for `/assistant/`.
 - Testing with curl:
   - `curl -X POST -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":"id","method":"eta","params":[]}' http://localhost:8000/rpc/`
 
-- Commands:
-  - who()
-  - login(username)
-  - get_prices() — the bar's price list, rows of
-    `[name, litres, %vol, crew price, alien price, additives]`. the same
-    over rest: `GET /api/v1/prices/`.
+- Commands: see [methods](#methods) below.
 
 ### authenticating as a crew member (android app, own clients)
 
@@ -251,4 +260,154 @@ for crew members.
 
 operators configure this through the `OAUTH_*` entries in `.env.example`.
 
-  - ...
+### methods
+
+all 98 registered methods, grouped by the module under `cbeamd/views/` that
+defines them, with the parameters a caller passes (positional as a json array,
+or by name as a json object) and the first line of the docstring where there
+is one. the registry is the source of truth — `get_jsonrpc_methods()` in
+`cbeamd/json_rpc_client.py` returns it once `cbeamd.views` has been imported.
+all methods are open on the crew network unless marked *authenticated*.
+
+**activity**
+
+- `activitylog()` — returns the current c-game activitylog
+- `logactivity(user, activity, ap)` — log an activity for user with the description activity and ap activity points
+
+**audio**
+
+- `monmessage(message)` — display message on the display in the airlock (c_leuse)
+- `tts(voice, text)` — perform text-to-speech over c_out with voice saying text
+- `r2d2(text)` — perform text-to-r2d2 over c_out with voice saying text
+- `play(file)` — play sound file via c_out
+- `setvolume(volume)` — set c_out volume to volume
+- `getvolume(volume)` — get the current c_out volume
+- `voices()` — get a list of available voices for text-to-speech
+- `sounds()` — returns a list of sounds available to play via c_out
+- `c_out()` — plays a random sound via c_out
+- `announce(text)` — perform a text-to-speech announcement via c_out
+- `remind(reminder)` — broken over rpc: the handler is declared `remind(user, reminder)` without a `request` parameter, so the request object lands in `user`
+
+**auth**
+
+- `login(user)` — login in to c-beam
+- `force_login(user)` — login in to c-beam ignoring the current online state
+- `stealth_login(user)` — log in to c-beam without text-to-speech greeting
+- `logout(user)` — log out from c-beam
+- `stealth_logout(user)` — log out from c-beam without text-to-speech greeting
+- `force_logout(user)` — log out from c-beam ignoring the current status
+- `wifi_login(user)` — login to c-beam via wifi
+- `tagevent(user)`
+- `unknown_tag(rfid)`
+
+**bar**
+
+- `barschnur(pizza, sushi, inder)`
+- `trafotron(value)`
+- `barstatus(status)` — set the bar status to status
+- `get_barstatus()` — get the current bar status
+- `get_prices()` — get the bar's price list: rows of `[name, litres, %vol, crew price, alien price, additives]`. the same over rest: `GET /api/v1/prices/`
+
+**display**
+
+- `lte(user, args)`
+- `setdigitalmeter(meterid, value)`
+- `ddate()` — returns the current ddate
+- `fnord()`
+- `cerebrumNotify(device_name, event_source_path, new_state)`
+- `toggle_burningman()`
+- `reddit()`
+- `barbutton(pressed)`
+- `ampel(red, yellow, green)`
+- `ampelblink(program)`
+- `issues()`
+- `hand_help()`
+- `hand_commands()`
+- `hand_translate(command)`
+
+**eta**
+
+- `available()`
+- `who()` — list all user that have logged in.
+- `eta(user, text)` — set eta for user to the time specified in text (HHMM free text)
+- `seteta(user, eta)` — set eta for user to the time specified in eta (HHMM)
+- `subeta(user)` — subscripe to ETA notifications via XMPP/IRC
+- `unsubeta(user)` — unsubscripe to ETA notifications via XMPP/IRC
+- `subarrive(user)` — subscribe to boarding notifications via XMPP/IRC
+- `unsubarrive(user)` — unsubscribe to boarding notifications via XMPP/IRC
+- `newetas()`
+- `arrivals()`
+- `achievements()`
+- `activities()`
+- `cleanup()`
+
+**events**
+
+- `events()` — get todays events
+- `event_list()` — get todays events with details
+- `event_detail(id)` — get details for event with id id
+
+**hardware**
+
+- `smile()` — *authenticated*
+- `hwstorage()`
+- `artefact_list()` — returns a list of available artefacts
+- `artefact_base_url()` — returns the base URL for artefacts
+- `app_data()` — returns a large data structure that contains all current status information that is required by the c-beam app
+
+**helpers**
+
+- `log_stats()` — broken over rpc: the handler takes no `request` parameter, so every call answers `-32602`
+- `get_stats()` — returns the currents user stats
+
+**missions**
+
+- `add_mission(short_description)` — add a new mission with a short_description
+- `missions()` — returns a list of available missions
+- `mission_detail(mission_id)` — returns the details for the mission specified with mission_id
+- `mission_assign(user, mission_id)` — assign the mission with mission_id to user
+- `mission_cancel(user, mission_id)` — cancel the mission with mission_id for user
+- `mission_complete(user, mission_id)` — complete the mission with mission_id for user
+- `mission_list()` — returns a list of available missions
+
+**preferences**
+
+- `set_wlan_login(user, enabled)`
+- `set_stats_enabled(user, is_enabled)` — enable or disable c-game stats
+- `set_push_missions(user, is_enabled)` — enable or disable push notifications for completed missions
+- `set_push_boarding(user, is_enabled)` — enable or disable push notifications for boarding members
+- `set_push_eta(user, is_enabled)` — enable or disable push notifications for ETAs
+- `set_stealthmode(user, duration)` — enable stealthmode for user for duration in hours
+
+**push**
+
+- `gcm_register(user, regid)`
+- `gcm_update(user, regid)`
+- `fcm_update(user, regid)`
+- `gcm_send_test(title, text, username)`
+
+**stripe**
+
+- `set_stripe_pattern(pattern_id)` — set the airlock led stripe pattern. takes a pattern name (off, rainbow, notbeleuchtung, scanning, success, failure) or one of the old numeric ids
+- `set_stripe_speed(speed)` — no-op: the c_leuse leds have no speed setting
+- `set_stripe_offset(offset)` — no-op: the c_leuse leds have no offset setting
+- `set_stripe_buffer(buffer)` — no-op: the c_leuse leds cannot take a raw buffer
+- `set_stripe_default()` — set the airlock led stripe to the default pattern: rainbow while someone is on board, notbeleuchtung when the station is empty
+- `notbeleuchtung()` — set the airlock led stripe pattern to emergency lights
+- `rainbow()` — set the airlock led stripe pattern to rainbow
+
+**user**
+
+- `get_user_by_id(id)` — get information about a user using his id
+- `get_user_by_name(username)` — get information about a user using his nickname
+- `getnickspell(user)`
+- `setnickspell(user, nickspell)`
+- `setwlanlogin(user, enabled)`
+- `getwlanlogin(user)`
+- `get_autologout(user)`
+- `set_autologout(user, autologout)`
+
+**web**
+
+- `user_list()`
+- `stats_list()`
