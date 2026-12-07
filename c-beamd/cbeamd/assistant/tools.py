@@ -204,7 +204,7 @@ def missions(request, args):
 
 def artefacts(request, args):
     search = args.get('search', '').lower()
-    names = sorted(normalize(a['name']) for a in artefact_list(request) or [])
+    names = sorted(normalize(a.get('title') or a['name']) for a in artefact_list(request) or [])
     hits = [name for name in names if search in name.lower()]
     if not hits:
         return "kein artefakt gefunden; für wissen über geräte und räume station_knowledge nutzen"

@@ -8,9 +8,8 @@ with icalendar/recurring_ical_events so that recurring events are expanded.
 import json
 import re
 from datetime import datetime
-from urllib.request import urlopen
-
 import feedparser
+import requests
 from django.shortcuts import render
 from django.utils import timezone
 import icalendar
@@ -39,10 +38,7 @@ def event_list(request):
     """
     get todays events with details
     """
-    try:
-        update_event_cache()
-    except:
-        pass
+    update_event_cache()
     return helpers.eventdetailcache
 
 
@@ -106,13 +102,33 @@ def todays_events(ical, today):
     return events, occurrences
 
 
+EVENTS_URL = 'https://www.c-base.org/calendar/exported/c-base-events.ics'
+
+
 def update_event_cache():
+    """
+    fill the event caches for today, once a day. never raises: when the
+    calendar cannot be reached the caches are left empty and the fetch is
+    tried again later, see helpers.RemoteFetch.
+    """
     # the station's day, not utc's: the cache holds "today's events", and
     # today turns over at local midnight
     if timezone.localtime(helpers.eventcache_time).date() == timezone.localdate():
         return
-    url = 'https://www.c-base.org/calendar/exported/c-base-events.ics'
-    events, event_details = todays_events(urlopen(url).read(), timezone.localdate())
+    helpers.event_fetch.attempt(_fetch_events)
+
+
+def _fetch_events():
+    try:
+        response = requests.get(EVENTS_URL, timeout=helpers.FETCH_TIMEOUT)
+        response.raise_for_status()
+        events, event_details = todays_events(response.content, timezone.localdate())
+    except Exception:
+        # what is cached is another day's programme. unlike a price list it
+        # is not "the last known state" of today, so it is dropped
+        helpers.eventcache = []
+        helpers.eventdetailcache = []
+        raise
     helpers.eventcache = events
     helpers.eventdetailcache = event_details
     helpers.eventcache_time = timezone.now()

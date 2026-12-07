@@ -55,10 +55,15 @@ monitorurl = monitord_url
 matelight_url = config('MATELIGHT_URL', default='')
 # json-rpc url of the altar, for setdigitalmeter
 altar_url = config('ALTAR_URL', default='')
-# where artefact_list fetches the artefact guide's index page from, and the
-# base url artefact_base_url hands to clients for building links
-artefact_list_url = config('ARTEFACT_LIST_URL', default='')
-artefact_base_url = config('ARTEFACT_BASE_URL', default='')
+# where artefact_list gets the artefacts from: the guide's json list, and —
+# for a guide that does not serve one yet — the first page of its html index
+# (the pagination is followed). ARTEFACT_BASE_URL is what artefact_base_url
+# hands to clients for building links. the guide (cbag3) is public, so unlike
+# the crew-network services these have defaults; blank both lookups to turn
+# the list off.
+artefact_json_url = config('ARTEFACT_JSON_URL', default='https://cbag3.c-base.org/artefacts.json')
+artefact_list_url = config('ARTEFACT_LIST_URL', default='https://cbag3.c-base.org/artefact/')
+artefact_base_url = config('ARTEFACT_BASE_URL', default='https://cbag3.c-base.org/artefact/')
 # base url of c-flo, whose pages the schaltergang opens on nerdctrl
 c_flo_url = config('C_FLO_URL', default='')
 # the url this c-beam is reached at from the crew network, for the c-beam

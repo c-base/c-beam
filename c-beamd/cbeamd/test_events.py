@@ -4,7 +4,7 @@ Tests for the calendar feed in views/events.py.
 The c-base calendar publishes most events as recurring series (a monthly
 stammtisch is one VEVENT with an RRULE), so "today's events" has to expand
 the recurrences. The feed is never fetched here: todays_events() takes the
-ics bytes, and update_event_cache() is run against a patched urlopen.
+ics bytes, and update_event_cache() is run against a patched requests.get.
 """
 
 from datetime import date, datetime, timedelta, timezone as dt_timezone
@@ -128,6 +128,8 @@ class UpdateEventCacheTest(SimpleTestCase):
         helpers.eventcache = []
         helpers.eventdetailcache = []
         helpers.eventcache_time = timezone.now() - timedelta(days=1)
+        helpers.event_fetch.reset()
+        self.addCleanup(helpers.event_fetch.reset)
 
     def test_fetches_the_feed_and_fills_the_cache(self):
         # a weekly event that started four weeks ago and so recurs today
@@ -136,9 +138,9 @@ class UpdateEventCacheTest(SimpleTestCase):
         feed = FEED.replace(b'20250130T200000', dtstart.encode() + b'T200000') \
                    .replace(b'20250130T234200', dtstart.encode() + b'T234200') \
                    .replace(b'RRULE:FREQ=WEEKLY;BYDAY=TH', b'RRULE:FREQ=WEEKLY')
-        with patch('cbeamd.views.events.urlopen') as urlopen, \
+        with patch('cbeamd.views.events.requests.get') as get, \
              patch('cbeamd.views.events.publish') as publish:
-            urlopen.return_value.read.return_value = feed
+            get.return_value.content = feed
             update_event_cache()
         self.assertIn('c-lounge (2000-2342)', helpers.eventcache)
         # the stamp is utc; its date is only "today" once it is read in local time
@@ -148,25 +150,61 @@ class UpdateEventCacheTest(SimpleTestCase):
 
     def test_is_refreshed_once_a_day(self):
         helpers.eventcache_time = timezone.now()
-        with patch('cbeamd.views.events.urlopen') as urlopen:
+        with patch('cbeamd.views.events.requests.get') as get:
             update_event_cache()
-        urlopen.assert_not_called()
+        get.assert_not_called()
 
     def test_is_refreshed_at_local_midnight(self):
         # filled at 23:30 berlin time, asked again at 00:30: utc still has the same day
         helpers.eventcache_time = datetime(2026, 12, 2, 22, 30, tzinfo=dt_timezone.utc)
         with patch('django.utils.timezone.now', return_value=datetime(2026, 12, 2, 23, 30, tzinfo=dt_timezone.utc)), \
-             patch('cbeamd.views.events.urlopen') as urlopen, \
+             patch('cbeamd.views.events.requests.get') as get, \
              patch('cbeamd.views.events.publish'):
-            urlopen.return_value.read.return_value = FEED
+            get.return_value.content = FEED
             update_event_cache()
-        urlopen.assert_called_once()
+        get.assert_called_once()
 
     def test_same_day_number_a_month_later_is_stale(self):
         helpers.eventcache_time = datetime(2026, 11, 3, 12, 0, tzinfo=dt_timezone.utc)
         with patch('django.utils.timezone.now', return_value=datetime(2026, 12, 3, 12, 0, tzinfo=dt_timezone.utc)), \
-             patch('cbeamd.views.events.urlopen') as urlopen, \
+             patch('cbeamd.views.events.requests.get') as get, \
              patch('cbeamd.views.events.publish'):
-            urlopen.return_value.read.return_value = FEED
+            get.return_value.content = FEED
             update_event_cache()
-        urlopen.assert_called_once()
+        get.assert_called_once()
+
+    def test_an_outage_does_not_raise_and_drops_yesterdays_events(self):
+        helpers.eventcache = ['gestern (2000-2200)']
+        helpers.eventdetailcache = [{'title': 'gestern'}]
+        with patch('cbeamd.views.events.requests.get', side_effect=OSError("timed out")), \
+             patch('cbeamd.views.events.publish') as publish:
+            update_event_cache()
+        self.assertEqual(helpers.eventcache, [])
+        self.assertEqual(helpers.eventdetailcache, [])
+        publish.assert_not_called()
+
+    def test_a_failed_fetch_is_not_repeated_at_once(self):
+        with patch('cbeamd.views.events.requests.get', side_effect=OSError("timed out")) as get:
+            update_event_cache()
+            update_event_cache()
+        get.assert_called_once()
+        self.assertEqual(get.call_args.kwargs['timeout'], helpers.FETCH_TIMEOUT)
+
+    def test_a_failed_fetch_is_retried_after_the_pause(self):
+        with patch('cbeamd.views.events.requests.get', side_effect=OSError("timed out")):
+            update_event_cache()
+        helpers.event_fetch.retry_at -= timedelta(seconds=helpers.FETCH_RETRY_SECONDS + 1)
+        with patch('cbeamd.views.events.requests.get') as get, \
+             patch('cbeamd.views.events.publish'):
+            get.return_value.content = FEED
+            update_event_cache()
+        get.assert_called_once()
+        self.assertEqual(timezone.localtime(helpers.eventcache_time).date(), timezone.localdate())
+
+    def test_a_feed_that_does_not_parse_counts_as_an_outage(self):
+        with patch('cbeamd.views.events.requests.get') as get, \
+             patch('cbeamd.views.events.publish'):
+            get.return_value.content = b'<html>502 bad gateway</html>'
+            update_event_cache()
+        self.assertEqual(helpers.eventcache, [])
+        self.assertIsNotNone(helpers.event_fetch.retry_at)

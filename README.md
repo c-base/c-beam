@@ -351,7 +351,7 @@ all methods are open on the crew network unless marked *authenticated*.
 
 - `smile()` — *authenticated*
 - `hwstorage()`
-- `artefact_list()` — returns a list of available artefacts
+- `artefact_list()` — returns a list of available artefacts, read from the artefact guide: `{name, slug, title, url}` each — `name` is the url name, `slug` is `/artefact/<name>`, `title` the display name
 - `artefact_base_url()` — returns the base URL for artefacts
 - `app_data()` — returns a large data structure that contains all current status information that is required by the c-beam app
 

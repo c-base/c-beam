@@ -62,8 +62,9 @@ eventdetailcache = []
 eventcache_time = timezone.now() - timedelta(days=1)
 event_details = []
 
-artefactcache = {}
-artefactcache_time = timezone.now() - timedelta(days=1)
+artefactcache = []
+artefactcache_time = None
+ARTEFACT_CACHE_SECONDS = 3600
 
 cerebrum_state = {}
 cerebrum_state['nerdctrl'] = {}
@@ -216,17 +217,69 @@ def send_mail(recipient, text):
     return "aye"
 
 
+# --- lists fetched from other hosts -----------------------------------------
+#
+# the price list (nagus), the artefact list (cbag3) and today's events (the
+# calendar's ics export) are fetched over http and cached in this process. a
+# host that is down must not hold up requests, so all three go through a
+# RemoteFetch, which sees to it that
+#   - a failed fetch is not repeated for FETCH_RETRY_SECONDS,
+#   - only one thread fetches at a time; the others carry on with the cache,
+#   - the request itself is given FETCH_TIMEOUT, not cfg.service_timeout.
+# the state is per process, so each gunicorn worker pays for its own failed
+# attempt.
+
+FETCH_RETRY_SECONDS = 60
+# (connect, read) for requests — an unreachable host should cost a second.
+# the read timeout is per socket read, not for the whole download.
+FETCH_TIMEOUT = (1, 3)
+
+
+class RemoteFetch:
+    """decides whether a remote source may be asked right now, and remembers failures."""
+
+    def __init__(self, what):
+        self.what = what
+        # set after a failed fetch: the source is not asked again before this moment
+        self.retry_at = None
+        # held while one thread fetches
+        self.lock = threading.Lock()
+
+    def attempt(self, fetch):
+        """
+        call fetch() unless the last failure is too recent or another thread
+        is at it. true when it ran and succeeded; an exception from fetch()
+        is logged, starts the pause and gives false.
+        """
+        now = timezone.now()
+        if self.retry_at and now < self.retry_at:
+            return False
+        if not self.lock.acquire(blocking=False):
+            return False
+        try:
+            fetch()
+        except Exception as e:
+            logger.warning("could not fetch %s, next attempt in %ss: %s", self.what, FETCH_RETRY_SECONDS, e)
+            self.retry_at = now + timedelta(seconds=FETCH_RETRY_SECONDS)
+            return False
+        else:
+            self.retry_at = None
+            return True
+        finally:
+            self.lock.release()
+
+    def reset(self):
+        """forget a failure (for tests)."""
+        self.retry_at = None
+
+
+price_fetch = RemoteFetch("the price list")
+artefact_fetch = RemoteFetch("the artefact list")
+event_fetch = RemoteFetch("the event calendar")
+
 pricecache = []
 pricecache_time = None
-# set after a failed fetch: nagus is not asked again before this moment
-pricecache_retry_at = None
 PRICE_CACHE_SECONDS = 3600
-PRICE_RETRY_SECONDS = 60
-# (connect, read) — shorter than cfg.service_timeout: an unreachable nagus
-# should cost a second, and the list is a small json document
-PRICE_TIMEOUT = (1, 3)
-# held while one thread asks nagus; the others serve what is cached meanwhile
-_price_lock = threading.Lock()
 
 
 def _price_value(value, unit):
@@ -244,52 +297,29 @@ def get_prices():
     "Zusatzstoffe", comma-separated numbers) were appended as a sixth.
 
     fetched at most every PRICE_CACHE_SECONDS. when nagus cannot be reached
-    the last list that was fetched is served, and an empty one if there is none.
-
-    a nagus that is down must not hold up requests: a failed fetch is not
-    repeated for PRICE_RETRY_SECONDS, only one thread fetches at a time, and
-    everyone else gets the cached list at once. the state is per process, so
-    each gunicorn worker pays for its own failed attempt.
+    the last list that was fetched is served, and an empty one if there is
+    none; see RemoteFetch for how an outage is kept from holding up requests.
     """
-    global pricecache, pricecache_time, pricecache_retry_at
-    now = timezone.now()
-    if pricecache_time and now - pricecache_time < timedelta(seconds=PRICE_CACHE_SECONDS):
+    if pricecache_time and timezone.now() - pricecache_time < timedelta(seconds=PRICE_CACHE_SECONDS):
         return pricecache
-    if not cfg.nagus_pricelist_url:
-        return pricecache
-    if pricecache_retry_at and now < pricecache_retry_at:
-        return pricecache
-    if not _price_lock.acquire(blocking=False):
-        return pricecache
-    try:
-        return _fetch_prices(now)
-    finally:
-        _price_lock.release()
-
-
-def _fetch_prices(now):
-    """ask nagus and update the cache; call with _price_lock held."""
-    global pricecache, pricecache_time, pricecache_retry_at
-    try:
-        response = requests.get(cfg.nagus_pricelist_url, timeout=PRICE_TIMEOUT)
-        response.raise_for_status()
-        prices = [
-            [
-                (item.get('Bezeichnung') or "").strip(),
-                _price_value(item.get('Füllmenge'), 'l'),
-                _price_value(item.get('%Vol'), '%'),
-                _price_value(item.get('Member'), '€'),
-                _price_value(item.get('Aliens'), '€'),
-                (item.get('Zusatzstoffe') or "").strip(),
-            ]
-            for item in response.json()['items']
-        ]
-    except Exception as e:
-        logger.warning("could not fetch the price list from %s, next attempt in %ss: %s",
-                       cfg.nagus_pricelist_url, PRICE_RETRY_SECONDS, e)
-        pricecache_retry_at = now + timedelta(seconds=PRICE_RETRY_SECONDS)
-        return pricecache
-    pricecache = prices
-    pricecache_time = now
-    pricecache_retry_at = None
+    if cfg.nagus_pricelist_url:
+        price_fetch.attempt(_fetch_prices)
     return pricecache
+
+
+def _fetch_prices():
+    global pricecache, pricecache_time
+    response = requests.get(cfg.nagus_pricelist_url, timeout=FETCH_TIMEOUT)
+    response.raise_for_status()
+    pricecache = [
+        [
+            (item.get('Bezeichnung') or "").strip(),
+            _price_value(item.get('Füllmenge'), 'l'),
+            _price_value(item.get('%Vol'), '%'),
+            _price_value(item.get('Member'), '€'),
+            _price_value(item.get('Aliens'), '€'),
+            (item.get('Zusatzstoffe') or "").strip(),
+        ]
+        for item in response.json()['items']
+    ]
+    pricecache_time = timezone.now()

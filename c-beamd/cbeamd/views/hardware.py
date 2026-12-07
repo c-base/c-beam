@@ -4,21 +4,21 @@ Hardware and artefacts
 Split out of the original views.py; function bodies are unchanged.
 """
 
-import sys
-import traceback
+import time
+from datetime import timedelta
 from threading import Timer
-from urllib.request import urlopen
+from urllib.parse import urljoin, urlsplit
 
 import cbeamdcfg as cfg
+import requests
 from django.shortcuts import render
 from django.utils import timezone
 from ..json_rpc_client import jsonrpc_method
 
 from ..models import Mission
-from ..tools.MyHTMLParser import MyHTMLParser
+from ..tools.artefactguide import parse_index
 
 from . import helpers
-from .helpers import logger
 from .activity import activitylog
 from .audio import sounds
 from .bar import get_barstatus
@@ -53,30 +53,92 @@ def hwstorage_web(request):
     return render(request, 'cbeamd/c_buttons.django', {'result': 'Software-Endlager wurde geöffnet: %s' % result})
 
 
+# the index is paginated; this is a guard against a next-link that loops
+ARTEFACT_MAX_PAGES = 20
+# all pages together must not take longer than this many seconds
+ARTEFACT_FETCH_BUDGET = 8
+
+
 @jsonrpc_method('artefact_list')
 def artefact_list(request):
     """
     returns a list of available artefacts
     """
-    artefactlist = {}
-    if not cfg.artefact_list_url:
-        artefactlist = helpers.artefactcache
-    elif True:  # artefactcache_time + timedelta(hours=1) < timezone.now():
-        parser = MyHTMLParser()
-        try:
-            response = urlopen(cfg.artefact_list_url).read().decode('utf-8')
-            parser.feed(response)
-            artefacts = parser.get_artefacts()
-            artefactlist = [{'name': key, 'slug': artefacts[key]} for key in artefacts.keys()]
-            helpers.artefactcache = artefactlist
-            helpers.artefactcache_time = timezone.now()
-        except Exception as e:
-            logger.error(e)
-            traceback.print_exc(file=sys.stdout)
-    else:
-        artefactlist = helpers.artefactcache
-    # return sorted(artefactlist)
-    return artefactlist
+    # read from the artefact guide, as
+    #   {'name': url name, 'slug': '/artefact/<name>', 'title': ..., 'url': ...}
+    # name and slug are what the old guide's index gave and clients build
+    # links from; title (the display name) and url (absolute) are newer.
+    # fetched at most every ARTEFACT_CACHE_SECONDS; when the guide cannot be
+    # reached the last list is served, see helpers.RemoteFetch.
+    stamp = helpers.artefactcache_time
+    if stamp and timezone.now() - stamp < timedelta(seconds=helpers.ARTEFACT_CACHE_SECONDS):
+        return helpers.artefactcache
+    if cfg.artefact_json_url or cfg.artefact_list_url:
+        helpers.artefact_fetch.attempt(_fetch_artefacts)
+    return helpers.artefactcache
+
+
+def _artefact(path, title, page_url):
+    """the list entry for the artefact at `path` (absolute or relative to page_url)."""
+    link = urljoin(page_url, path)
+    slug = urlsplit(link).path.rstrip('/')
+    name = slug.rsplit('/', 1)[-1]
+    return {'name': name, 'slug': slug, 'title': title or name, 'url': link}
+
+
+def _fetch_artefacts():
+    deadline = time.monotonic() + ARTEFACT_FETCH_BUDGET
+    artefacts = None
+    if cfg.artefact_json_url:
+        artefacts = _artefacts_from_json(cfg.artefact_json_url)
+    if artefacts is None and cfg.artefact_list_url:
+        artefacts = _artefacts_from_index(cfg.artefact_list_url, deadline)
+    if not artefacts:
+        raise ValueError("no artefacts found at %s" % (cfg.artefact_json_url or cfg.artefact_list_url))
+    helpers.artefactcache = artefacts
+    helpers.artefactcache_time = timezone.now()
+
+
+def _artefacts_from_json(url):
+    """
+    the guide's /artefacts.json: {"artefacts": [{"slug", "title", "path", ...}]}.
+    none when the url does not serve that document — a guide without the file
+    answers the path with its html start page and a 200 — so that the caller
+    can fall back to the html index. a guide that is down raises.
+    """
+    response = requests.get(url, timeout=helpers.FETCH_TIMEOUT)
+    response.raise_for_status()
+    try:
+        entries = response.json()['artefacts']
+        return [_artefact(entry['path'], entry.get('title'), url) for entry in entries]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def _artefacts_from_index(index_url, deadline):
+    """the artefacts on the cards of the guide's paginated html index."""
+    # all pages or nothing: a list cut short by a failing page would pass
+    # for the complete one for an hour
+    artefacts = []
+    seen = set()
+    url = index_url
+    for _ in range(ARTEFACT_MAX_PAGES):
+        if time.monotonic() > deadline:
+            raise TimeoutError("the artefact index took longer than %ss" % ARTEFACT_FETCH_BUDGET)
+        response = requests.get(url, timeout=helpers.FETCH_TIMEOUT)
+        response.raise_for_status()
+        # the guide sends no charset and requests would then guess latin-1
+        response.encoding = 'utf-8'
+        entries, next_page = parse_index(response.text)
+        for title, href in entries:
+            artefact = _artefact(href, title, url)
+            if artefact['url'] not in seen:
+                seen.add(artefact['url'])
+                artefacts.append(artefact)
+        if not next_page:
+            break
+        url = urljoin(url, next_page)
+    return artefacts
 
 
 @jsonrpc_method('artefact_base_url')

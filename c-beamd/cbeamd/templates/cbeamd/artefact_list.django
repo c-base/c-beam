@@ -7,7 +7,7 @@
           <h1 align="center">ARTEFACTE</h1>
           {% if artefact_list %}
             {% for artefact in artefact_list %}
-              <a class="btn btn-block btn-lg btn-default" href="http://cbag3.c-base.org{{ artefact.slug }}" ><b>{{ artefact.name }}</b></a>
+              <a class="btn btn-block btn-lg btn-default" href="{{ artefact.url }}" ><b>{{ artefact.title }}</b></a>
             {% endfor %}
           {% else %}
               <a class="btn btn-block btn-lg btn-default" href="/artefacts" ><b>No aretfacts available</b></a>
