@@ -4,6 +4,7 @@ User information and per-user settings.
 Split out of the original views.py; function bodies are unchanged.
 """
 
+import json
 
 from django.utils import timezone
 from ..json_rpc_client import jsonrpc_method
@@ -11,7 +12,7 @@ from ..json_rpc_client import jsonrpc_method
 from ..models import User
 
 from .audio import reminder
-from .helpers import getuser, userlist
+from .helpers import getuser, publish, userlist
 
 
 @jsonrpc_method('get_user_by_id')
@@ -94,3 +95,8 @@ def who_result():
         'ceitloch': ceitloch(),
         'reminder': reminder()
     }
+
+
+def publish_who():
+    """Refresh the retained snapshot after saving a presence change."""
+    publish('user/who', json.dumps(who_result()), retain=True)

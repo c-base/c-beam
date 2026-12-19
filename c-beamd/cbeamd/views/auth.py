@@ -21,7 +21,7 @@ from .activity import logactivity
 from .audio import monmessage, tts
 from .helpers import getuser, is_logged_in, log_stats, publish, reply
 from .push import gcm_send
-from .user import getnickspell, who_result
+from .user import getnickspell, publish_who
 
 def login_with_id(request, user):
     return "not implemented yet"
@@ -57,8 +57,6 @@ def force_login(request, user):
         except Exception:
             pass
     payload = {'user': str(u.username), 'timestamp': timezone.localtime(timezone.now()).strftime("%H:%M")}
-    publish("user/boarding", json.dumps(payload))
-    publish('user/who', json.dumps(who_result()), retain=True)
 
     # publish("nerdctrl/open", "https://c-beam.cbrp3.c-base.org/welcome/%s" % str(u.username))
     if u.status == "eta":
@@ -68,6 +66,8 @@ def force_login(request, user):
     u.logintime = timezone.now()
     u.extendtime = timezone.now()
     u.save()
+    publish("user/boarding", json.dumps(payload))
+    publish_who()
     log_stats()
     if u.logouttime + timedelta(minutes=60) < timezone.now() and oldstatus in ["offline", "eta"]:
         logactivity(request, user, "login", 1)
@@ -87,6 +87,7 @@ def stealth_login(request, user):
     u.logintime = timezone.now()
     u.extendtime = timezone.now()
     u.save()
+    publish_who()
     log_stats()
     # logactivity(request, user, "login")
     helpers.newarrivallist[u.username] = timezone.now()
@@ -122,6 +123,7 @@ def stealth_logout(request, user):
         u.status = "offline"
         u.logouttime = timezone.now()
         u.save()
+        publish_who()
     return reply(request, "%s logged out" % u.username)
 
 
@@ -136,12 +138,12 @@ def force_logout(request, user):
     except Exception:
         pass
     payload = {'user': str(u.username), 'timestamp': timezone.localtime(timezone.now()).strftime("%H:%M")}
-    publish("user/leaving", json.dumps(payload))
-    publish('user/who', json.dumps(who_result()), retain=True)
     oldstatus = u.status
     u.status = "offline"
     u.logouttime = timezone.now()
     u.save()
+    publish("user/leaving", json.dumps(payload))
+    publish_who()
     log_stats()
     if u.logintime + timedelta(minutes=60) < timezone.now() and oldstatus == "online":
         logactivity(request, user, "logout", 2)
