@@ -198,6 +198,9 @@ front of c-beam needs a read timeout of at least 90 s for `/assistant/`.
 - Commands:
   - who()
   - login(username)
+  - issues() returns all open issues from [c-base/meta](https://github.com/c-base/meta/issues)
+    as a list of GitHub issue objects. Pull requests are excluded and successful
+    results are cached for five minutes.
 
 ### authenticating as a crew member (android app, own clients)
 
