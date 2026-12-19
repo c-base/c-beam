@@ -1,5 +1,5 @@
 """
-Bar status and prices.
+Bar status and notifications.
 
 Split out of the original views.py; function bodies are unchanged.
 """
@@ -7,7 +7,6 @@ Split out of the original views.py; function bodies are unchanged.
 import json
 
 from django.http import HttpResponse
-from django.shortcuts import render
 from django.utils import timezone
 from ..json_rpc_client import jsonrpc_method
 
@@ -15,7 +14,7 @@ from ..models import Status
 
 from .helpers import logger
 # from .helpers import c_leuse_c_out
-from .helpers import get_prices, publish, userlist
+from .helpers import publish, userlist
 
 
 @jsonrpc_method('barschnur')
@@ -79,22 +78,6 @@ def notify_bar_opening():
 
 def notify_bar_closing():
     publish("bar/status", timezone.localtime(timezone.now()).strftime("%H:%M") + " bar closing")
-
-
-def bar_preise(request):
-    return render(request, 'cbeamd/bar_preise.django', {'prices': get_prices()})
-
-
-def bar_leergut(request):
-    return render(request, 'cbeamd/bar_leergut.django', {})
-
-
-def bar_calc(request):
-    return render(request, 'cbeamd/bar_calc.django', {'prices': get_prices()})
-
-
-def bar_abrechnung(request):
-    return render(request, 'cbeamd/bar_abrechnung.django', {})
 
 
 def mechblast_json(request):

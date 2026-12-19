@@ -39,9 +39,8 @@ from .stripe import (notbeleuchtung, rainbow, set_stripe_buffer, set_stripe_defa
 from .activity import (activitylog, activitylog_delete_comment, activitylog_details_web,
     activitylog_json, activitylog_post_comment, activitylog_web, logactivity, logactivity_web,
     not_implemented)
-from .bar import (bar_abrechnung, bar_calc, bar_leergut, bar_preise, barschnur, barstatus,
-    get_barstatus, mechblast_json, notify_bar_closing, notify_bar_opening,
-    trafotron)
+from .bar import (barschnur, barstatus, get_barstatus, mechblast_json, notify_bar_closing,
+    notify_bar_opening, trafotron)
 from .preferences import (c_out_volume_json, c_out_volume_set, c_out_volume_web,
     get_stealthmode, set_push_boarding, set_push_eta,
     set_push_missions, set_stats_enabled, set_stealthmode, set_wlan_login)
