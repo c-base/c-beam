@@ -19,7 +19,7 @@ from .audio import tts
 from .helpers import getuser, getuser_eta, log_stats, publish, userlist
 from .push import gcm_send
 from .stripe import set_stripe_default
-from .user import getnickspell, who_result
+from .user import getnickspell, publish_who, who_result
 
 
 @jsonrpc_method('available')
@@ -105,6 +105,7 @@ def seteta(request, user, eta):
         u.eta = ""
         u.status = "offline"
         u.save()
+        publish_who()
         log_stats()
         return 'eta_removed'
     else:
@@ -129,6 +130,7 @@ def seteta(request, user, eta):
                 pass
         payload = {'user': str(u.username), 'timestamp': timezone.localtime(timezone.now()).strftime("%H:%M"), 'eta': eta}
         publish("user/eta", json.dumps(payload))
+        publish_who()
         # publish("user/eta", '%s (%s)' % (user, eta))
         log_stats()
         return 'eta_set'
@@ -248,5 +250,5 @@ def cleanup(request):
             mission.status = "open"
             mission.save()
 
-    publish('user/who', json.dumps(who_result()), retain=True)
+    publish_who()
     return "aye"

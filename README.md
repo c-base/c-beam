@@ -137,6 +137,20 @@ container's writable layer and dies with the container; to keep it, point
 `DATABASE_NAME` at `/data/c-beam.sqlite` and add `-v c-beamd-data:/data`.
 Postgres needs no volume, just the `DATABASE_*` variables.
 
+## MQTT presence
+
+Subscribe to `user/who` for the latest retained JSON snapshot. Its `available`
+field is the alphabetically sorted list of users on board, or `[]` when the
+station is empty. The payload matches the `who()` JSON-RPC result.
+
+```sh
+mosquitto_sub -h "$MQTT_SERVER" -t user/who -C 1 | jq '.available'
+```
+
+Supply the broker credentials and TLS options for your installation. With MQTT
+enabled, c-beam refreshes the snapshot on login, logout, ETA changes and cleanup.
+The separate `user/boarding` and `user/leaving` topics carry individual events.
+
 ## Airlock LEDs (c_leuse)
 
 the led stripe in the airlock is driven by `c_leuse_leds.py` from
