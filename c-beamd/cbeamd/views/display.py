@@ -258,10 +258,26 @@ def ampelblink(request, program):
 
 @jsonrpc_method('issues')
 def issues(request):
-    url = "https://api.github.com/repos/c-base/meta/issues?state=open"
-    response = requests.get(url=url, params=dict(state='open'))
-    issues = response.json()
-    return issues
+    """Return all open c-base/meta issues, sharing completed results for five minutes."""
+    from django.core.cache import cache
+
+    return cache.get_or_set('cbeamd:meta:open-issues', _fetch_meta_issues, timeout=300)
+
+
+def _fetch_meta_issues():
+    url = 'https://api.github.com/repos/c-base/meta/issues'
+    result = []
+    page = 1
+    while True:
+        response = requests.get(
+            url, params={'state': 'open', 'per_page': 100, 'page': page}, timeout=5,
+        )
+        response.raise_for_status()
+        # GitHub's issues endpoint also includes pull requests.
+        result.extend(item for item in response.json() if 'pull_request' not in item)
+        if 'next' not in response.links:
+            return result
+        page += 1
 
 
 @jsonrpc_method('hand_help')
