@@ -1,0 +1,5 @@
+{% load static %}
+<link rel="apple-touch-icon" sizes="144x144" href="{% static 'c-beam-touch-icon-144-precomposed.png' %}">
+<link rel="apple-touch-icon" sizes="114x114" href="{% static 'c-beam-touch-icon-114-precomposed.png' %}">
+<link rel="apple-touch-icon" sizes="72x72" href="{% static 'c-beam-touch-icon-72-precomposed.png' %}">
+<link rel="apple-touch-icon" sizes="57x57" href="{% static 'c-beam-touch-icon-57-precomposed.png' %}">
