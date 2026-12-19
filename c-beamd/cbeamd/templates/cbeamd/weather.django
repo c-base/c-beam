@@ -1,18 +1,21 @@
 {% extends "cbeamd/nerdctrl.django" %}
-{% block content %}
+{% load static %}
 
-<h1 align="center">weather conditions</h1><br>
-<table class='.table table table-striped table-condensed table-bordered table-hover'>
-    <tr><td>captured at:</td><td>2014-12-9 19:45 h 3sec</td></tr>
-    <tr><td>captured location:</td><td>base of main-antenna</td></tr>
-    <tr><td>Bedingungen:</td><td><b>  </b></td></tr>
-    <tr><td>Temperatur:</td><td><b>  </b></td></tr>
-    <tr><td>Wind von:</td><td><b>  </b></td></tr>
-    <tr><td>Wind mit:</td><td><b>  </b></td></tr>
-    <tr><td>Druck:</td><td><b></b></td></tr>
-</table>
-<table align="center">
-	<tr><td><img src="http://www.wetteronline.de/?pid=p_radar_map&ireq=true&src=radar/vermarktung/p_radar_map_forecast/forecastLoop/BRA/latestForecastLoop.gif" alt="Regenradar"></td>
-			<td><img src="/static/solar_img.jpg" alt="Sonne, live" width="576px"></td></tr>
-</table>
-{% endblock content%}
+{% block title %}Berlin rain radar · c-beam{% endblock %}
+{% block content %}
+<h1>Berlin rain radar</h1>
+<div class="row">
+    <div class="{% if has_solar_image %}col-md-7{% else %}col-md-12{% endif %}">
+        <iframe title="Rain radar around c-base in Berlin"
+                src="https://embed.windy.com/embed.html?type=map&amp;location=coordinates&amp;lat=52.511&amp;lon=13.420&amp;zoom=10&amp;overlay=radar&amp;product=radar&amp;level=surface"
+                width="100%" height="500" style="border: 0" referrerpolicy="no-referrer"></iframe>
+        <p><a href="https://www.windy.com/-Weather-radar-radar?radar,52.511,13.420,10"
+              rel="noreferrer">Open radar on Windy</a></p>
+    </div>
+    {% if has_solar_image %}
+    <div class="col-md-5">
+        <img class="img-responsive" src="{% static 'solar_img.jpg' %}" alt="Sonne, live">
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

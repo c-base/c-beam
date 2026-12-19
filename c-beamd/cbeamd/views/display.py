@@ -12,6 +12,7 @@ from datetime import date
 import feedparser
 import requests
 from django.contrib.auth.decorators import login_required
+from django.contrib.staticfiles.storage import staticfiles_storage
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -180,7 +181,10 @@ def cbeamviewer(request):
 
 
 def weather(request):
-    return render(request, 'cbeamd/weather.django', {})
+    # The station can supply a solar image locally. It isn't shipped with c-beam.
+    return render(request, 'cbeamd/weather.django', {
+        'has_solar_image': staticfiles_storage.exists('solar_img.jpg'),
+    })
 
 
 def bvg(request):
